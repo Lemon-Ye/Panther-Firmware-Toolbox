@@ -1,26 +1,135 @@
 /** 
- * Panther Firmware Toolbox
+ * Panther Firmware Toolbox 豹式固件工具箱
+ * 本库提供编译时配置选项的宏定义，允许开发者根据不同的需求启用或禁用特定功能，从而实现灵活的功能配置。
  */
 
 
 #pragma once   // 只包含一次
 
+#include <string.h> // memset、memcpy
+
 #ifndef __has_include               // 如果编译器不支持 __has_include
     #define __has_include(...) 1    // 定义 __has_include 为 1
 #endif
 
-// 检查变量的值，1表真
-#define IS_ENA(a)           _IS_ENA( CONCAT(_IS_,CONCAT(ENA_,a)) )  // 判断a是否为1、0x1、TRUE，如果是返回1，否则返回0
-#define IS_DIS(a)           _IS_DIS( CONCAT(_IS_,CONCAT(DIS_,a)) )  // 判断a是否为0，如果是返回1，否则返回0
-#define IS_ALL_ENA(a...)    (DO(IS_ENA,&&,a))
-#define IS_ALL_DIS(a...)    (DO(IS_DIS,&&,a))
 
+#ifdef __cplusplus
+    #define STATIC_ASSERT(c,m) static_assert(c,m)
+#else
+    #define STATIC_ASSERT(c,m) _Static_assert(c,m)
+#endif
+
+#ifndef UNUSED
+    #define UNUSED(x) (void)(x) 
+#endif
+
+
+// 编译器属性
+#define FORCE_INLINE    __attribute__((always_inline)) inline   // 强制内联 适用于 GCC 和 Clang 编译器
+#define NO_INLINE       __attribute__((noinline))               // 禁止内联 适用于 GCC 和 Clang 编译器
+#define _UNUSED         __attribute__((unused))                 // 标记未使用的变量或函数
+#define __O0            __attribute__((optimize("O0")))         // 不优化，方便单步调试
+#define __Og            __attribute__((optimize("Og")))         // 便于调试的优化，保留调试信息
+#define __Os            __attribute__((optimize("Os")))         // 优化体积
+#define __O1            __attribute__((optimize("O1")))         // 基础优化
+#define __O2            __attribute__((optimize("O2")))         // 中等优化
+#define __O3            __attribute__((optimize("O3")))         // 高级优化
+
+// 位操作
+#define BIT_MASK(b)     (1UL << (b))            // 生成位掩码，b 范围为 0～31
+#define BIT_CHECK(v,b)  (!!((v) & BIT_MASK(b)))  // 检查 v 的第 b 位是否为 1
+#define BIT_SET(v,b)    ((v) |= BIT_MASK(b))     // 将 v 的第 b 位设置为 1
+#define BIT_RESET(v,b)  ((v) &= ~BIT_MASK(b))    // 将 v 的第 b 位重置为 0
+#define BIT_TOGGLE(v,b) ((v) ^= BIT_MASK(b))     // 将 v 的第 b 位取反
+#define BIT_SET_TO(v,b,f)  do {if (f) BIT_SET(v,b); else   BIT_RESET(v,b);} while (0)   // 根据 f 的值设置 v 的第 b 位为 1 或 0
+
+//
+
+// 转换字符串
+#define STRINGIFY(a)    _STRINGIFY(a)      // 转换为字符串
+#define CHARIFY(a)      _STRINGIFY(a)[0]   // 转换为字符串并取第一个字符
+
+// 拼接字符
+#define CONCAT(a,b...)  _CONCAT(a,b)  
+
+// 检查变量
+#define IS_ENA(a)           _IS_ENA( CONCAT(_IS_,CONCAT(ENA_,a)) )  // 判断a是否为1、0x1、TRUE，如果是，返回1，否则返回0
+#define IS_DIS(a)           _IS_DIS( CONCAT(_IS_,CONCAT(DIS_,a)) )  // 判断a是否为0
+#define IS_ALL_ENA(a...)    (DO(IS_ENA,&&,a))                       // 判断所有参数是否都为启用状态
+#define IS_ALL_DIS(a...)    (DO(IS_DIS,&&,a))                       // 判断所有参数是否都为禁用状态
+#define IS_ANY_ENA(a...)    (DO(IS_ENA,||,a))                       // 判断是否有参数为启用状态
+#define IS_ANY_DIS(a...)    (DO(IS_DIS,||,a))                       // 判断是否有参数为禁用状态
+#define ENABLED_CNT(a...)   (DO(IS_ENA,+,a))                        // 统计启用参数的个数
+#define MULTIPLE_ENA(a...)  (ENABLED_CNT(a) > 1)                    // 判断是否有多个启用参数
+
+// 三元选择
 #define TERN(o,a,b)      CONCAT(_TERN_,IS_ENA(o))(a,b)  // o启用时选 a，否则选 b
+#define TERN0(o,a)       CONCAT(_TERN_,IS_ENA(o))(a,0)  // o启用时选 a，否则选 0
+#define TERN1(o,a)       CONCAT(_TERN_,IS_ENA(o))(a,1)  // o启用时选 a，否则选 1
+#define IF_DIS(o,a)      TERN(o,0,a)                    // o启用时选 0，否则选 a
+#define CALL_IF_ENA(o,f) TERN(o,f,_OMIT)                // o启用时调用 f，否则忽略
+#define PLUS_IF_ENA(o,a)    TERN(o,+(a),)               // o启用时生成 +(a)，否则忽略
+#define MINUS_IF_ENA(o,a)   TERN(o,-(a),)               // o启用时生成 -(a)，否则忽略
+#define MUL_IF_ENA(o,a)     TERN(o,*(a),)               // o启用时生成 *(a)，否则忽略
+#define DIV_IF_ENA(o,a)     TERN(o,/(a),)               // o启用时生成 /(a)，否则忽略
+#define MOD_IF_ENA(o,a)     TERN(o,%(a),)               // o启用时生成 %(a)，否则忽略
+#define SUM_IF_ENA(o,a,b)   TERN(o,((a)+(b)),(a))           // o启用时生成 (a)+(b)，否则生成 a
+#define SUB_IF_ENA(o,a,b)   TERN(o,((a)-(b)),(a))           // o启用时生成 (a)-(b)，否则生成 a
+#define SCALE_UP_IF_ENA(o,a,b)   TERN(o,((a)*(b)),(a))      // o启用时生成 (a)*(b)，否则生成 a
+#define SCALE_DOWN_IF_ENA(o,a,b) TERN(o,((a)/(b)),(a))      // o启用时生成 (a)/(b)，否则生成 a
+
+// 数值与字符辅助
+#define IS_WITHIN(n,l,h)       ((n) >= (l) && (n) <= (h))   // 判断 n 是否在 [l,h] 范围内
+#define IS_EOL(c)           ((c) == '\n' || (c) == '\r')    // 判断 c 是否为换行符或回车符
+#define IS_NUMERIC(c)       IS_WITHIN(c,'0','9')            // 判断 c 是否为数字字符
+#define IS_DECIMAL(c)       (IS_NUMERIC(c) || (c) == '.')   // 判断 c 是否为数字字符或小数点
+#define CHAR_TO_HEX(c)      (IS_NUMERIC(c) ? (c) - '0' : IS_WITHIN(c,'a','f') ? (c) - 'a' + 10 : IS_WITHIN(c,'A','F') ? (c) - 'A' + 10 : -1) // 十六进制字符转数值，无效字符返回 -1
+#define IS_NUMERIC_SIGNED(c) (IS_NUMERIC(c) || (c) == '-' || (c) == '+') // 判断 c 是否为数字字符或正负号
+#define IS_DECIMAL_SIGNED(c) (IS_DECIMAL(c) || (c) == '-' || (c) == '+') // 判断 c 是否为数字字符、小数点或正负号
+
+// 数值运算
+#define CEILING(x,y)        (((x) + (y) - 1) / (y))         // 非负整数除以正整数，结果向上取整
+
+// 参数可能重复求值，请勿传入带副作用的表达式
+#define MIN(a,b)           ((a) < (b) ? (a) : (b))                 // 取较小值
+#define MAX(a,b)           ((a) > (b) ? (a) : (b))                 // 取较大值
+#define CLAMP(v,l,h)       ((v) < (l) ? (l) : ((v) > (h) ? (h) : (v)))  // 限制到 [l,h]，要求 l <= h
+#define SWAP(a,b)          do { __typeof__(a) _swap_temp = (a); (a) = (b); (b) = _swap_temp; } while (0) // 交换两个同类型变量，适用于 GCC / Clang
+#define ALIGN_UP(n,a)      ((n) / (a) * (a) + ((n) % (a) ? (a) : 0))    // 非负整数向上对齐，要求 a > 0 且结果不溢出
+#define ALIGN_DOWN(n,a)    ((n) / (a) * (a))                            // 非负整数向下对齐，要求 a > 0
+
+#undef ABS
+#ifdef __cplusplus
+    template <class T> static constexpr const T ABS(const T v) { return v >= 0 ? v : -v; } // 取绝对值
+#else
+    #define ABS(a) ({__typeof__(a) _a = (a); _a >= 0 ? _a : -_a;}) // 取绝对值，参数只求值一次
+#endif
+
+#define UNEAR_ZERO(x)       ((x) < 0.000001f)                           // 判断非负数 x 是否接近零
+#define NEAR_ZERO(x)        IS_WITHIN(x,-0.000001f,0.000001f)           // 判断 x 是否接近零，包含边界
+#define NEAR(x,y)           NEAR_ZERO((x)-(y))                          // 判断 x 与 y 是否接近
+
+
+
+// 数组与对象辅助
+#define ARRAY_CNT(a)        (sizeof(a) / sizeof((a)[0]))    // 获取数组元素个数
+#define ARRAY_ZERO(a)       memset((void *)(a),0,sizeof(a)) // 将数组的全部字节清零
+#define OBJ_ZERO(a)         memset(&(a),0,sizeof(a))        // 将对象的全部字节清零
+#define ARRAY_COPY(a,b) do { \
+                            STATIC_ASSERT(sizeof((a)[0]) == sizeof((b)[0]), "ARRAY_COPY: '" STRINGIFY(a) "' and '" STRINGIFY(b) "' element sizes don't match!"); \
+                            memcpy(&(a)[0],&(b)[0],sizeof(a) < sizeof(b) ? sizeof(a) : sizeof(b)); \
+                            } while (0)                     // 将 b 复制到 a，复制字节数取两者较小值
+
+#define NOOP ((void)0)      // 空操作，什么都不做
 
 ////////////////////////////////////////////////////////////////////////////////////////////////
- // 拼接字符
+
+
+
+#define _STRINGIFY(a)    #a
+
 #define _CONCAT(a,b...) a##b            
-#define CONCAT(a,b...) _CONCAT(a,b)    
+  
 
 #define _IS_ENA_        ~,1
 #define _IS_ENA_1       ~,1
@@ -90,6 +199,8 @@
 
 #define _TERN_0(a,b)     b
 #define _TERN_1(a,b)     a
+
+#define _OMIT(...)                                    // 吞掉参数，不生成任何代码
 
 
 
