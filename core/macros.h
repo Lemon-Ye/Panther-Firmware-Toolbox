@@ -1,10 +1,11 @@
 /** 
  * Panther Firmware Toolbox 豹式固件工具箱
- * 本库提供编译时配置选项的宏定义，允许开发者根据不同的需求启用或禁用特定功能，从而实现灵活的功能配置。
+ * 功能：编译时配置选项的宏定义
+ * 特性：允许开发者根据不同的需求启用或禁用特定功能，从而实现灵活的功能配置。
  */
 
 
-#pragma once   // 只包含一次
+#pragma once 
 
 #include <string.h> // memset、memcpy
 
