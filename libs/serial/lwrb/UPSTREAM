@@ -1,0 +1,4 @@
+Source: https://github.com/MaJerle/lwrb
+Commit: d962f5199329971ee36fbd97a50ec68817ed172c
+Files: lwrb/src/lwrb/lwrb.c, lwrb/src/include/lwrb/lwrb.h, LICENSE
+Local change: flattened paths; lwrb.c includes "lwrb.h".
