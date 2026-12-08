@@ -32,7 +32,7 @@
 */
 
 #include "../hal.h"
-#include "../../../libs/serial/serial.h"
+#include "../../../libs/serial/core/serial.h"
 
 #if IS_ENA(HAL_STM32F4)
 
@@ -51,7 +51,9 @@ static Serial* findSerial(UART_HandleTypeDef* uart) {
     return NULL;
 }
 
-// 在临界区内绑定句柄，拒绝同一个句柄被不同对象同时占用。
+/**
+ * @brief 在临界区内绑定句柄，拒绝同一个句柄被不同对象同时占用。
+ */
 bool Serial::bindHardware() {
     UART_HandleTypeDef* uart = (UART_HandleTypeDef*)_cfg.uart;
     Serial* owner = findSerial(uart);
@@ -67,7 +69,9 @@ bool Serial::bindHardware() {
     return false;
 }
 
-// 只解除当前对象的绑定，不能移除其他串口对象。
+/**
+ * @brief 只解除当前对象的绑定，不能移除其他串口对象。
+ */
 void Serial::unbindHardware() {
     for (size_t i = 0; i < sizeof(serial_bindings) / sizeof(serial_bindings[0]); ++i) {
         if (serial_bindings[i].serial == this) {
@@ -78,14 +82,20 @@ void Serial::unbindHardware() {
     }
 }
 
-// 启动 DMA 接收
+/**
+ * @brief 启动 DMA 接收
+ * @return 是否成功启动
+ */
 bool Serial::startReceive() {
     UART_HandleTypeDef* uart = (UART_HandleTypeDef*)_cfg.uart;
     return HAL_UARTEx_ReceiveToIdle_DMA(uart, _cfg.rx_dma_buf,
                                        (uint16_t)_cfg.rx_dma_size) == HAL_OK;
 }
 
-// 停止 DMA 接收
+/**
+ * @brief 停止 DMA 接收
+ * @return 是否成功停止
+ */
 bool Serial::stopReceive() {
     UART_HandleTypeDef* uart = (UART_HandleTypeDef*)_cfg.uart;
     // 关闭 IDLE 中断
@@ -93,19 +103,28 @@ bool Serial::stopReceive() {
     return HAL_UART_AbortReceive(uart) == HAL_OK;
 }
 
-// 启动 DMA 发送
+/**
+ * @brief 启动 DMA 发送
+ * @return 是否成功启动
+ */
 bool Serial::startTransmit() {
     UART_HandleTypeDef* uart = (UART_HandleTypeDef*)_cfg.uart;
     return HAL_UART_Transmit_DMA(uart, (uint8_t*)_tx_data, (uint16_t)_tx_size) == HAL_OK;
 }
 
-// 停止 DMA 发送
+/**
+ * @brief 停止 DMA 发送
+ * @return 是否成功停止
+ */
 bool Serial::stopTransmit() {
     UART_HandleTypeDef* uart = (UART_HandleTypeDef*)_cfg.uart;
     return HAL_UART_AbortTransmit(uart) == HAL_OK;
 }
 
-// 查询接收 DMA 缓冲区剩余字节数
+/**
+ * @brief 查询接收 DMA 缓冲区剩余字节数
+ * @return DMA 剩余未传输字节数
+ */
 size_t Serial::dmaRemaining() const {
     UART_HandleTypeDef* uart = (UART_HandleTypeDef*)_cfg.uart;
     size_t remaining = __HAL_DMA_GET_COUNTER(uart->hdmarx);
@@ -113,13 +132,19 @@ size_t Serial::dmaRemaining() const {
     return remaining;
 }
 
-// 查询发送 DMA 是否已完成发送，包含移位寄存器
+/**
+ * @brief 查询发送 DMA 是否已完成发送，包含移位寄存器
+ * @return 是否空闲
+ */
 bool Serial::hardwareIdle() const {
     UART_HandleTypeDef* uart = (UART_HandleTypeDef*)_cfg.uart;
     return __HAL_UART_GET_FLAG(uart, UART_FLAG_TC) != RESET;
 }
 
-// 进入临界区
+/**
+ * @brief 进入临界区
+ * @return 保存的中断状态
+ */
 uint32_t Serial::irqSave() const {
     uint32_t state = __get_PRIMASK();
     __disable_irq();
@@ -127,13 +152,19 @@ uint32_t Serial::irqSave() const {
     return state;
 }
 
-// 退出临界区
+/**
+ * @brief 退出临界区
+ * @param state 保存的中断状态
+ */
 void Serial::irqRestore(uint32_t state) const {
     __DMB();
     __set_PRIMASK(state);
 }
 
-// 判断当前是否可以等待
+/**
+ * @brief 判断当前是否可以等待
+ * @return 当前环境是否允许等待
+ */
 bool Serial::canWait() const {
     return !__get_IPSR() && !__get_PRIMASK() && !__get_BASEPRI() && !__get_FAULTMASK();
 }

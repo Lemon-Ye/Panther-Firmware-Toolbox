@@ -1,0 +1,20 @@
+# macOS metadata
+.DS_Store
+._*
+
+# CMake and firmware build output
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+compile_commands.json
+*.o
+*.obj
+*.elf
+*.map
+*.su
+
+# Local STM32Cube IDE state
+.mxproject
+.settings/
+mx.scratch/

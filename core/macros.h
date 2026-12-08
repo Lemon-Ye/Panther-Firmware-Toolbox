@@ -92,8 +92,12 @@
 #define CEILING(x,y)        (((x) + (y) - 1) / (y))         // 非负整数除以正整数，结果向上取整
 
 // 参数可能重复求值，请勿传入带副作用的表达式
+#ifndef MIN
 #define MIN(a,b)           ((a) < (b) ? (a) : (b))                 // 取较小值
+#endif
+#ifndef MAX
 #define MAX(a,b)           ((a) > (b) ? (a) : (b))                 // 取较大值
+#endif
 #define CLAMP(v,l,h)       ((v) < (l) ? (l) : ((v) > (h) ? (h) : (v)))  // 限制到 [l,h]，要求 l <= h
 #define SWAP(a,b)          do { __typeof__(a) _swap_temp = (a); (a) = (b); (b) = _swap_temp; } while (0) // 交换两个同类型变量，适用于 GCC / Clang
 #define ALIGN_UP(n,a)      ((n) / (a) * (a) + ((n) % (a) ? (a) : 0))    // 非负整数向上对齐，要求 a > 0 且结果不溢出

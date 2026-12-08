@@ -1,0 +1,42 @@
+{
+    "configurations": [
+        {
+            "name": "STM32",
+            "compileCommands": "${workspaceFolder}/build/Debug/compile_commands.json",
+            "intelliSenseMode": "gcc-arm",
+            "cStandard": "gnu11",
+            "cppStandard": "gnu++11",
+            "compilerPath": "arm-none-eabi-g++",
+            "compilerArgs": [
+                "-mcpu=cortex-m4",
+                "-mthumb",
+                "-mfpu=fpv4-sp-d16",
+                "-mfloat-abi=hard"
+            ],
+            "defines": [
+                "USE_HAL_DRIVER",
+                "STM32F405xx",
+                "DEBUG"
+            ],
+            "includePath": [
+                "${workspaceFolder}/User",
+                "${workspaceFolder}/Core/Inc",
+                "${workspaceFolder}/Drivers/STM32F4xx_HAL_Driver/Inc",
+                "${workspaceFolder}/Drivers/STM32F4xx_HAL_Driver/Inc/Legacy",
+                "${workspaceFolder}/Drivers/CMSIS/Include",
+                "${workspaceFolder}/Drivers/CMSIS/Device/ST/STM32F4xx/Include",
+                "${workspaceFolder}/../../../core",
+                "${workspaceFolder}/../../../core/hal",
+                "${workspaceFolder}/../../../libs/serial/core",
+                "${workspaceFolder}/../../../libs/serial/lwrb",
+                "${workspaceFolder}/../../../libs/usb_serial",
+                "${workspaceFolder}/../../../libs/usb_serial/core",
+                "${workspaceFolder}/../../../libs/usb_serial/cherryusb/core",
+                "${workspaceFolder}/../../../libs/usb_serial/cherryusb/common",
+                "${workspaceFolder}/../../../libs/usb_serial/cherryusb/class/cdc",
+                "${workspaceFolder}/../../../libs/usb_serial/cherryusb/port/dwc2"
+            ]
+        }
+    ],
+    "version": 4
+}

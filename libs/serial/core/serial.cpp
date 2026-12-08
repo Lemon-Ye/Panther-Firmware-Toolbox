@@ -8,14 +8,19 @@ static bool buffersOverlap(const uint8_t* a, size_t a_size,
     return a_addr <= b_addr ? b_addr - a_addr < a_size : a_addr - b_addr < b_size;
 }
 
-// 构造函数
+/**
+ * @brief 构造函数
+ * @param config 硬件配置
+ */
 Serial::Serial(const serial_hw_config_t& config)
     : _cfg(config), _rx{}, _tx{}, _initialized(false), _stopping(false), _tx_error(false),
       _rx_active(false), _tx_busy(false), _rx_restart(false), _rx_dma_pos(0), _tx_data(NULL), _tx_size(0),
       _rx_dropped(0), _error_count(0) {
 }
 
-// 析构函数
+/**
+ * @brief 析构函数
+ */
 Serial::~Serial() {
     end();
     // 即使硬件停止失败，也不能让底层回调保存已销毁对象的地址。
@@ -24,10 +29,15 @@ Serial::~Serial() {
     irqRestore(irq_state);
 }
 
-// 启动接收
+/**
+ * @brief 启动接收
+ * @return 是否成功启动
+ */
 bool Serial::begin() {
+    // 仅前台初始化，避免底层启动/停止 DMA 时无法推进毫秒时基。
     if (!canWait())
         return false;
+    // 禁用中断保护初始化过程
     uint32_t irq_state = irqSave();
     if (_initialized) {
         irqRestore(irq_state);
@@ -78,7 +88,9 @@ bool Serial::begin() {
     return true;
 }
 
-// 停止收发并丢弃待发送数据
+/**
+ * @brief 停止收发并丢弃待发送数据
+ */
 void Serial::end() {
     if (!canWait())
         return;
@@ -113,7 +125,12 @@ void Serial::end() {
     irqRestore(irq_state);
 }
 
-// 读取环形缓冲区数据
+/**
+ * @brief 读取环形缓冲区数据
+ * @param pData 接收数据缓冲区
+ * @param Size 最多读取的字节数
+ * @return 实际读取的字节数
+ */
 size_t Serial::read(uint8_t* pData, size_t Size) {
     uint32_t irq_state = irqSave();
     size_t count = 0;
@@ -123,13 +140,19 @@ size_t Serial::read(uint8_t* pData, size_t Size) {
     return count;
 }
 
-// 读取一个字节的环形缓冲区数据
+/**
+ * @brief 读取一个字节的环形缓冲区数据
+ * @return 读取的字节，无数据返回 -1
+ */
 int Serial::read() {
     uint8_t data;
     return read(&data, 1) == 1 ? data : -1;
 }
 
-// 查看环形缓冲区下一个字节，不移除
+/**
+ * @brief 查看环形缓冲区下一个字节，不移除
+ * @return 下一个字节，无数据返回 -1
+ */
 int Serial::peek() const {
     uint32_t irq_state = irqSave();
     uint8_t data;
@@ -140,7 +163,12 @@ int Serial::peek() const {
     return result;
 }
 
-// 写入数据到发送环形缓冲区
+/**
+ * @brief 写入数据到发送环形缓冲区
+ * @param pData 待发送数据
+ * @param Size 待发送字节数
+ * @return 实际入队的字节数
+ */
 size_t Serial::write(const uint8_t* pData, size_t Size) {
     uint32_t irq_state = irqSave();
     size_t count = 0;
@@ -152,22 +180,38 @@ size_t Serial::write(const uint8_t* pData, size_t Size) {
     return count;
 }
 
-// 写入一个字节到发送环形缓冲区
+/**
+ * @brief 写入一个字节到发送环形缓冲区
+ * @param data 待发送字节
+ * @return 实际入队的字节数
+ */
 size_t Serial::write(uint8_t data) {
     return write(&data, 1);
 }
 
-// 写入字符串到发送环形缓冲区
+/**
+ * @brief 写入字符串到发送环形缓冲区
+ * @param text 待发送字符串
+ * @return 实际入队的字节数
+ */
 size_t Serial::write(const char* text) {
     return text ? write((const uint8_t*)text, strlen(text)) : 0;
 }
 
-// 打印字符串到发送环形缓冲区
+/**
+ * @brief 打印字符串到发送环形缓冲区
+ * @param text 待打印字符串
+ * @return 实际入队的字节数
+ */
 size_t Serial::print(const char* text) {
     return write(text);
 }
 
-// 打印字符串并换行到发送环形缓冲区
+/**
+ * @brief 打印字符串并换行到发送环形缓冲区
+ * @param text 待打印字符串
+ * @return 实际入队的字节数
+ */
 size_t Serial::println(const char* text) {
     if (!text)
         return 0;
@@ -181,7 +225,10 @@ size_t Serial::println(const char* text) {
     return count;
 }
 
-// 查询环形缓冲区可读字节数
+/**
+ * @brief 查询环形缓冲区可读字节数
+ * @return 可读字节数
+ */
 size_t Serial::available() const {
     uint32_t irq_state = irqSave();
     size_t count = _initialized && !_stopping ? lwrb_get_full(&_rx) : 0;
@@ -189,7 +236,10 @@ size_t Serial::available() const {
     return count;
 }
 
-// 查询环形缓冲区可写字节数
+/**
+ * @brief 查询环形缓冲区可写字节数
+ * @return 发送缓冲区剩余空间
+ */
 size_t Serial::availableForWrite() const {
     uint32_t irq_state = irqSave();
     size_t count = _initialized && !_stopping ? lwrb_get_free(&_tx) : 0;
@@ -197,7 +247,9 @@ size_t Serial::availableForWrite() const {
     return count;
 }
 
-// 清空接收缓冲区
+/**
+ * @brief 清空接收缓冲区
+ */
 void Serial::clearRx() {
     uint32_t irq_state = irqSave();
     if (_initialized) {
@@ -212,7 +264,10 @@ void Serial::clearRx() {
     irqRestore(irq_state);
 }
 
-// 查询接收缓冲区丢弃的字节数
+/**
+ * @brief 查询接收缓冲区丢弃的字节数
+ * @return 接收缓冲区满而丢弃的新字节数
+ */
 size_t Serial::rxDropped() const {
     uint32_t irq_state = irqSave();
     size_t count = _rx_dropped;
@@ -220,7 +275,10 @@ size_t Serial::rxDropped() const {
     return count;
 }
 
-// 查询错误计数
+/**
+ * @brief 查询错误计数
+ * @return 硬件错误及启动失败次数
+ */
 uint32_t Serial::errorCount() const {
     uint32_t irq_state = irqSave();
     uint32_t count = _error_count;
@@ -228,8 +286,11 @@ uint32_t Serial::errorCount() const {
     return count;
 }
 
-// 主循环调用
+/**
+ * @brief 主循环调用
+ */
 void Serial::service() {
+    // 停止 DMA 放在临界区外，避免 HAL 超时等待时中断无法推进时基。
     if (!canWait())
         return;
 
@@ -275,13 +336,21 @@ void Serial::service() {
     irqRestore(irq_state);
 }
 
-// 获取毫秒时基
+/**
+ * @brief 获取毫秒时基
+ * @return 毫秒计数
+ */
 uint32_t Serial::getTick() const {
     return _cfg.get_tick();
 }
 
-// 等待发送完成
+/**
+ * @brief 等待发送完成
+ * @param Timeout 超时时间，单位 ms；0 表示立即检查
+ * @return 是否成功等待发送完成
+ */
 bool Serial::flush(uint32_t Timeout) {
+    // 等待依赖 UART IRQ 和毫秒时基，不允许从中断或关中断区域调用。
     if (!canWait())
         return false;
     uint32_t irq_state = irqSave();
@@ -307,14 +376,22 @@ bool Serial::flush(uint32_t Timeout) {
     }
 }
 
-// 接收数据到环形缓冲区
+/**
+ * @brief 接收数据到环形缓冲区
+ * @param data 接收数据
+ * @param size 接收字节数
+ */
 void Serial::receiveData(const uint8_t* data, size_t size) {
     size_t count = lwrb_write(&_rx, data, size);
     _rx_dropped += size - count;
 }
 
-// 处理 DMA 接收数据
+/**
+ * @brief 处理 DMA 接收数据
+ */
 void Serial::receiveDma() {
+    // DMA HT/TC/IDLE 事件共用同一写入位置，不使用事件自带的旧位置。
+    // 避免 IDLE 和 HT/TC 同时挂起时，旧事件造成重复复制。
     if (!_initialized || _stopping || !_rx_active)
         return;
     // 获取 DMA 剩余未传输字节数
@@ -337,15 +414,19 @@ void Serial::receiveDma() {
     _rx_dma_pos = pos;
 }
 
-// 发送缓冲区找到下一段连续数据并启动发送
+/**
+ * @brief 发送缓冲区找到下一段连续数据并启动发送
+ */
 void Serial::startTx() {
     if (_tx_busy || _tx_error || _stopping)
         return;
+    // 获取环形缓冲区连续可读数据长度
     _tx_size = lwrb_get_linear_block_read_length(&_tx);
     if (!_tx_size)
         return;
     if (_tx_size > UINT16_MAX)
         _tx_size = UINT16_MAX;
+    // 获取环形缓冲区连续可读数据地址
     _tx_data = (const uint8_t*)lwrb_get_linear_block_read_address(&_tx);
     _tx_busy = true;
     if (!startTransmit()) {
@@ -355,8 +436,11 @@ void Serial::startTx() {
     }
 }
 
-// 当前整段数据发送完后释放缓冲区并续传下一段
+/**
+ * @brief 当前整段数据发送完后释放缓冲区并续传下一段
+ */
 void Serial::finishTx() {
+    // 硬件发送完之前保留原数据，避免覆盖。
     if (!_tx_busy)
         return;
     lwrb_skip(&_tx, _tx_size);
@@ -365,14 +449,18 @@ void Serial::finishTx() {
     startTx();
 }
 
-// DMA 半满/全满/空闲事件后调用
+/**
+ * @brief DMA 半满/全满/空闲事件后调用
+ */
 void Serial::onRxDmaEvent() {
     uint32_t irq_state = irqSave();
     receiveDma();
     irqRestore(irq_state);
 }
 
-// 当前整段数据发送完后调用一次
+/**
+ * @brief 当前整段数据发送完后调用一次
+ */
 void Serial::onTxComplete() {
     uint32_t irq_state = irqSave();
     if (_initialized && !_stopping && !_tx_error)
@@ -380,7 +468,10 @@ void Serial::onTxComplete() {
     irqRestore(irq_state);
 }
 
-// 记录错误，前台停止 DMA 后再恢复
+/**
+ * @brief 记录错误，前台停止 DMA 后再恢复
+ * @param tx_error 是否同时发生影响发送的 DMA 错误
+ */
 void Serial::onError(bool tx_error) {
     uint32_t irq_state = irqSave();
     if (_initialized && !_stopping) {

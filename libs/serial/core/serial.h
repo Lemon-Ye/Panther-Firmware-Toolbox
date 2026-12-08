@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "lwrb/lwrb.h"
+#include "../lwrb/lwrb.h"
 
 class Serial {
     public:
