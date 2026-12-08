@@ -35,11 +35,11 @@ function(panther_usb_serial_enable target)
         "${toolbox}/libs/usb_serial/cherryusb"
     )
 
-    if(USB_PLATFORM STREQUAL "stm32f4")
+    if(USB_PLATFORM STREQUAL "stm32f4" OR USB_PLATFORM STREQUAL "stm32f1")
         if(USB_DCD OR USB_PORT_SOURCES OR USB_PORT_INCLUDE_DIRS)
             message(
                 FATAL_ERROR
-                "stm32f4 uses its built-in DWC2 port; use PLATFORM custom for overrides"
+                "${USB_PLATFORM} uses its built-in USB port; use PLATFORM custom for overrides"
             )
         endif()
         # 仅替换 CubeMX 两个源文件的 HAL 调用，HAL 驱动保持原样编译。
@@ -48,16 +48,25 @@ function(panther_usb_serial_enable target)
             ${target}
             SOURCE_DIR
         )
+        if(USB_PLATFORM STREQUAL "stm32f1")
+            set(usb_source_name usb)
+            set(usb_dcd fsdev)
+            target_compile_definitions(${target} PRIVATE PANTHER_USB_BUILD_STM32F1=1)
+        else()
+            target_compile_definitions(${target} PRIVATE PANTHER_USB_BUILD_STM32F4=1)
+            set(usb_source_name usb_otg)
+            set(usb_dcd dwc2)
+        endif()
         if(NOT USB_CUBEMX_USB_SOURCE)
             set(
                 USB_CUBEMX_USB_SOURCE
-                "${firmware_dir}/Core/Src/usb_otg.c"
+                "${firmware_dir}/Core/Src/${usb_source_name}.c"
             )
         endif()
         if(NOT USB_CUBEMX_IRQ_SOURCE)
             set(
                 USB_CUBEMX_IRQ_SOURCE
-                "${firmware_dir}/Core/Src/stm32f4xx_it.c"
+                "${firmware_dir}/Core/Src/${USB_PLATFORM}xx_it.c"
             )
         endif()
         foreach(
@@ -103,11 +112,11 @@ function(panther_usb_serial_enable target)
         )
         set(
             USB_DCD
-            dwc2
+            ${usb_dcd}
         )
         set(
             USB_PORT_SOURCES
-            "${toolbox}/core/hal/stm32f4/usb_serial_port.c"
+            "${toolbox}/core/hal/${USB_PLATFORM}/usb_serial_port.c"
         )
     elseif(USB_PLATFORM STREQUAL "custom")
         if(NOT USB_DCD OR NOT USB_PORT_SOURCES)
@@ -119,7 +128,7 @@ function(panther_usb_serial_enable target)
     else()
         message(
             FATAL_ERROR
-            "No built-in UsbSerial port for '${USB_PLATFORM}'. Use stm32f4, or custom with a verified MCU port."
+            "No built-in UsbSerial port for '${USB_PLATFORM}'. Use stm32f1, stm32f4, or custom with a verified MCU port."
         )
     endif()
     if(NOT USB_DCD STREQUAL "dwc2" AND NOT USB_DCD STREQUAL "fsdev")

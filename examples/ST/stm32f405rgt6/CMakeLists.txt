@@ -68,7 +68,7 @@ panther_stm32f4_usb_enable(${CMAKE_PROJECT_NAME})
 
 # Add project symbols (macros)
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
-    # Add user defined symbols
+    PANTHER_CONFIG_HEADER="panther_config.h"
 )
 
 # Remove wrong libob.a library dependency when using cpp files

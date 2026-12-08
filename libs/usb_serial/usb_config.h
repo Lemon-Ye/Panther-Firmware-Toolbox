@@ -9,7 +9,7 @@
 extern "C++" {
 #endif
 // UsbSerial 配置
-#include "../../core/macros.h"
+#include "../../core/config.h"
 
 
 
@@ -32,8 +32,21 @@ extern "C++" {
 
 
 /* 默认配置 */
-#ifdef PANTHER_USB_CONFIG_HEADER
-#include PANTHER_USB_CONFIG_HEADER
+// 用户参数已由 core/config.h 统一加载；以下仅补充默认值。
+
+#ifndef PANTHER_USB_HS
+#define PANTHER_USB_HS 0
+#endif
+#if PANTHER_USB_HS != 0 && PANTHER_USB_HS != 1
+#error "PANTHER_USB_HS must be 0 or 1"
+#endif
+#if PANTHER_USB_HS
+#if !IS_ENA(HAL_STM32F4)
+#error "Built-in USB HS currently requires STM32F4 with an external ULPI PHY"
+#endif
+#define CONFIG_USB_HS
+#elif defined(CONFIG_USB_HS)
+#error "Configure USB speed through PANTHER_USB_HS in panther_config.h"
 #endif
 
 #ifndef PANTHER_USB_DEFAULT
@@ -41,11 +54,11 @@ extern "C++" {
 #endif
 
 #ifndef PANTHER_USB_RX_SIZE
-#define PANTHER_USB_RX_SIZE 256 // 接收队列大小
+#define PANTHER_USB_RX_SIZE (PANTHER_USB_HS ? 2048 : 256) // 接收队列大小
 #endif
 
 #ifndef PANTHER_USB_TX_SIZE
-#define PANTHER_USB_TX_SIZE 256 // 发送队列大小
+#define PANTHER_USB_TX_SIZE (PANTHER_USB_HS ? 2048 : 256) // 发送队列大小
 #endif
 
 #ifndef PANTHER_USB_VID
@@ -70,6 +83,30 @@ extern "C++" {
 
 #ifndef PANTHER_USB_NOCACHE_SECTION
 #define PANTHER_USB_NOCACHE_SECTION     // USB 内存段属性
+#endif
+
+// 平台标记由统一配置推导，不需要在构建系统中重复选择。
+#if IS_ENA(HAL_STM32F1)
+#define PANTHER_USB_STM32F1 1
+#else
+#define PANTHER_USB_STM32F1 0
+#endif
+
+#if defined(PANTHER_USB_BUILD_STM32F1) && !IS_ENA(HAL_STM32F1)
+#error "USB CMake platform stm32f1 conflicts with panther_config.h"
+#endif
+#if defined(PANTHER_USB_BUILD_STM32F4) && !IS_ENA(HAL_STM32F4)
+#error "USB CMake platform stm32f4 conflicts with panther_config.h"
+#endif
+
+// STM32F102/F103 使用 512 字节 PMA，16 位数据按 32 位地址间隔访问。
+#if defined(PANTHER_USB_STM32F1) && PANTHER_USB_STM32F1
+#ifndef CONFIG_USBDEV_FSDEV_PMA_ACCESS
+#define CONFIG_USBDEV_FSDEV_PMA_ACCESS 2
+#endif
+#ifndef CONFIG_USB_FSDEV_RAM_SIZE
+#define CONFIG_USB_FSDEV_RAM_SIZE 512
+#endif
 #endif
 
 // 配置检查

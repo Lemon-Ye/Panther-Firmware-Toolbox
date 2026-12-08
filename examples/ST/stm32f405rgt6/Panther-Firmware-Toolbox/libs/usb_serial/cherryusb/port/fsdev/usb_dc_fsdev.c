@@ -27,6 +27,11 @@
 
 #define USB_BTABLE_SIZE (8 * CONFIG_USBDEV_EP_NUM)
 
+#if defined(PANTHER_USB_STM32F1) && PANTHER_USB_STM32F1
+/* STM32F102/F103 have an external D+ pull-up and no BCDR register. */
+extern void pantherUsbSerialPullup(bool connected);
+#endif
+
 static void fsdev_write_pma(USB_TypeDef *USBx, uint8_t *pbUsrBuf, uint16_t wPMABufAddr, uint16_t wNBytes);
 static void fsdev_read_pma(USB_TypeDef *USBx, uint8_t *pbUsrBuf, uint16_t wPMABufAddr, uint16_t wNBytes);
 
@@ -107,7 +112,9 @@ int usb_dc_init(uint8_t busid)
     /* Set interrupt mask */
     USB->CNTR = (uint16_t)winterruptmask;
 
-#if defined(N32H4X_FSDEV)
+#if defined(PANTHER_USB_STM32F1) && PANTHER_USB_STM32F1
+    pantherUsbSerialPullup(true);
+#elif defined(N32H4X_FSDEV)
     /* Enabling DP Pull-UP through USB_CTRL.PU */
     USB->CNTR |= (uint32_t)USB_CNTR_PU;
 #else
@@ -120,6 +127,9 @@ int usb_dc_init(uint8_t busid)
 
 int usb_dc_deinit(uint8_t busid)
 {
+#if defined(PANTHER_USB_STM32F1) && PANTHER_USB_STM32F1
+    pantherUsbSerialPullup(false);
+#endif
     /* disable all interrupts and force USB reset */
     USB->CNTR = (uint16_t)USB_CNTR_FRES;
 

@@ -1,6 +1,6 @@
 /**
  * Panther Firmware Toolbox 豹式固件工具箱
- * 功能：默认全速 USB CDC 配置
+ * 功能：默认 USB CDC 配置，支持 FS 及 HS/FS 双速
  * 说明：CDC 串口
         ├── 控制接口 0
         │   └── 通知端点 0x83：设备 → 电脑，报告状态
@@ -20,7 +20,7 @@ enum {
     USB_SERIAL_IN_EP = 0x81,        // 1000 0001
     USB_SERIAL_OUT_EP = 0x02,       // 0000 0010
     USB_SERIAL_NOTIFY_EP = 0x83,    // 1000 0011
-    USB_SERIAL_PACKET_SIZE = 64
+    USB_SERIAL_PACKET_SIZE = PANTHER_USB_HS ? 512 : 64
 };
 
 // 设备描述符
@@ -37,27 +37,38 @@ static const uint8_t device_descriptor[] = {
     )
 };
 
-// 配置描述符
-static const uint8_t config_descriptor[] = {
-    USB_CONFIG_DESCRIPTOR_INIT(
-        9 + CDC_ACM_DESCRIPTOR_LEN, // 描述符的长度
-        2,                          // 接口总数（CDC ACM 需要两个接口）
-        1,                          // 配置编号（本套配置描述符的编号）
-        USB_CONFIG_BUS_POWERED,     // 配置属性（总线供电）
-        100                         // 最大功耗（单位：mA）
-    ),
-    // usb cdc acm 描述符
-    CDC_ACM_DESCRIPTOR_INIT(
-        0,                          // 控制接口0
-        USB_SERIAL_NOTIFY_EP,       // 状态通知端点
-        USB_SERIAL_OUT_EP,          // 数据 OUT 端点
-        USB_SERIAL_IN_EP,           // 数据 IN 端点
-        USB_SERIAL_PACKET_SIZE,     // 最大包大小
-        2
-    )
+// 同一套接口分别生成 FS/HS 和 Other Speed 描述符，包长按当前速度选择。
+#define SERIAL_CONFIG_DESC(init, mps) \
+    init(9 + CDC_ACM_DESCRIPTOR_LEN, 2, 1, USB_CONFIG_BUS_POWERED, 100), \
+    CDC_ACM_DESCRIPTOR_INIT(0, USB_SERIAL_NOTIFY_EP, USB_SERIAL_OUT_EP, \
+                            USB_SERIAL_IN_EP, mps, 2)
+
+static const uint8_t fs_config_descriptor[] = {
+    SERIAL_CONFIG_DESC(USB_CONFIG_DESCRIPTOR_INIT, 64)
+};
+#if PANTHER_USB_HS
+static const uint8_t hs_config_descriptor[] = {
+    SERIAL_CONFIG_DESC(USB_CONFIG_DESCRIPTOR_INIT, 512)
+};
+static const uint8_t fs_other_descriptor[] = {
+    SERIAL_CONFIG_DESC(USB_OTHER_SPEED_CONFIG_DESCRIPTOR_INIT, 64)
+};
+static const uint8_t hs_other_descriptor[] = {
+    SERIAL_CONFIG_DESC(USB_OTHER_SPEED_CONFIG_DESCRIPTOR_INIT, 512)
+};
+static const uint8_t qualifier_descriptor[] = {
+    USB_DEVICE_QUALIFIER_DESCRIPTOR_INIT(USB_2_0, 0xEF, 0x02, 0x01, 1)
 };
 
+static const uint8_t* qualifierDescriptor(uint8_t) {
+    return qualifier_descriptor;
+}
 
+static const uint8_t* otherSpeedDescriptor(uint8_t speed) {
+    return speed == USB_SPEED_HIGH ? fs_other_descriptor : hs_other_descriptor;
+}
+#endif
+#undef SERIAL_CONFIG_DESC
 
 /*************************************************************************/
 /******************************** 不用修改 ********************************/
@@ -71,8 +82,13 @@ static const uint8_t* deviceDescriptor(uint8_t) {
 /**
  * @brief 获取配置描述符
  */
-static const uint8_t* configDescriptor(uint8_t) {
-    return config_descriptor;
+static const uint8_t* configDescriptor(uint8_t speed) {
+#if PANTHER_USB_HS
+    if (speed == USB_SPEED_HIGH) return hs_config_descriptor;
+#else
+    (void)speed;
+#endif
+    return fs_config_descriptor;
 }
 
 /**
@@ -102,8 +118,13 @@ static const char* stringDescriptor(uint8_t, uint8_t index) {
 static const usb_descriptor descriptor = {
     deviceDescriptor,
     configDescriptor,
+#if PANTHER_USB_HS
+    qualifierDescriptor,
+    otherSpeedDescriptor,
+#else
     nullptr,
     nullptr,
+#endif
     stringDescriptor,
     nullptr,
     nullptr,

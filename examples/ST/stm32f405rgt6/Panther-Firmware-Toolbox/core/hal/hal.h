@@ -5,19 +5,9 @@
  */
 #pragma once
 
-#include "../macros.h"
+#include "../config.h"
 
-// 明确启用一个芯片系列
-// #define HAL_STM32F1
-#define HAL_STM32F4
-// #define HAL_STM32H5
-
-
-
-//////////////////////////////////////////////////////////////////////////////////
-#if ENABLED_CNT(HAL_STM32F1, HAL_STM32F4, HAL_STM32H5) != 1
-    #error "Enable exactly one MCU family: HAL_STM32F1, HAL_STM32F4 or HAL_STM32H5"
-#elif IS_ENA(HAL_STM32F1)
+#if IS_ENA(HAL_STM32F1)
     #include "stm32f1xx_hal.h"
 #elif IS_ENA(HAL_STM32F4)
     #include "stm32f4xx_hal.h"
